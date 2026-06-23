@@ -1,67 +1,76 @@
-document.addEventListener('DOMContentLoaded', () => {
-    const searchInput = document.querySelector('.search-bar input[type="text"]');
-    const sellerCards = Array.from(document.querySelectorAll('.seller-card'));
-    const productCards = Array.from(document.querySelectorAll('.product-card'));
+   // ===== GLOBAL NAVIGATION CONFIG =====
+    const slideOrder = ['slide-1', 'slide-2', 'slide-3', 'enter-market'];
+    let autoTimer;
 
-    if (!searchInput) return;
+    // ===== SCREEN SWITCHING =====
+    document.addEventListener('DOMContentLoaded', () => {
+      // Navigation buttons using data attributes
+      document.querySelectorAll('[data-goto]').forEach(btn => {
+        btn.addEventListener('click', () => goTo(btn.getAttribute('data-goto')));
+      });
 
-    const noResultsMsg = document.createElement('div');
-    noResultsMsg.className = 'search-no-results';
-    noResultsMsg.textContent = 'No results found.';
-    noResultsMsg.style.padding = '20px 0';
-    noResultsMsg.style.textAlign = 'center';
-    noResultsMsg.style.color = '#555';
-    noResultsMsg.style.display = 'none';
+      // Terms checkbox listener
+      const termsCheck = document.getElementById('terms-check');
+      if (termsCheck) {
+        termsCheck.addEventListener('change', toggleBtn);
+      }
 
-    const productsSection = document.querySelector('.products-list')?.closest('.section-block');
-    if (productsSection) productsSection.appendChild(noResultsMsg);
-
-    function normalize(text) {
-        return (text || '').toLowerCase();
-    }
-
-    function filterResults(query) {
-        const searchTerm = normalize(query.trim());
-        if (!searchTerm) {
-            sellerCards.forEach(card => card.style.display = 'flex');
-            productCards.forEach(card => card.style.display = 'block');
-            noResultsMsg.style.display = 'none';
-            return;
-        }
-
-        let visibleCount = 0;
-
-        sellerCards.forEach(card => {
-            const name = normalize(card.querySelector('.seller-name-row h4')?.innerText);
-            const description = normalize(card.querySelector('.seller-info p')?.innerText);
-            const match = name.includes(searchTerm) || description.includes(searchTerm);
-            card.style.display = match ? 'flex' : 'none';
-            if (match) visibleCount += 1;
-        });
-
-        productCards.forEach(card => {
-            const title = normalize(card.querySelector('.product-name')?.innerText);
-            const vendor = normalize(card.querySelector('.product-stall')?.innerText);
-            const match = title.includes(searchTerm) || vendor.includes(searchTerm);
-            card.style.display = match ? 'block' : 'none';
-            if (match) visibleCount += 1;
-        });
-
-        noResultsMsg.style.display = visibleCount === 0 ? 'block' : 'none';
-    }
-
-    searchInput.addEventListener('input', (event) => {
-        filterResults(event.target.value);
+      // Enter market button listener
+      const enterBtn = document.getElementById('enter-btn');
+      if (enterBtn) enterBtn.addEventListener('click', enterMarket);
     });
 
-    searchInput.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            const query = event.target.value.trim();
-            if (query) {
-                window.location.href = `sellers.html?search=${encodeURIComponent(query)}`;
-            }
-        }
+    function goTo(id) {
+      // Clear any pending auto-advance timer to prevent "double jumping"
+      clearTimeout(autoTimer);
+
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+
+      // Auto-advance logic: If this screen is a slide, move to the next one after 5 seconds
+      const idx = slideOrder.indexOf(id);
+      if (idx !== -1 && idx < slideOrder.length - 1) {
+        autoTimer = setTimeout(() => goTo(slideOrder[idx + 1]), 8000);
+      }
+    }
+
+    // ===== SPLASH AUTO ADVANCE after 8s =====
+    setTimeout(() => goTo('slide-1'), 8000); // Increased duration for splash screen
+
+    // ===== SWIPE SUPPORT =====
+    let touchStartX = 0;
+
+    document.addEventListener('touchstart', e => {
+      touchStartX = e.changedTouches[0].screenX;
     });
-});
- 
+
+    document.addEventListener('touchend', e => {
+      const diff = touchStartX - e.changedTouches[0].screenX;
+      const active = document.querySelector('.screen.active');
+      if (!active) return;
+
+      const idx = slideOrder.indexOf(active.id);
+      if (diff > 50 && idx < slideOrder.length - 1) {
+        goTo(slideOrder[idx + 1]); // swipe left = next
+      } else if (diff < -50 && idx > 0) {
+        goTo(slideOrder[idx - 1]); // swipe right = back
+      }
+    });
+
+    // ===== TERMS CHECKBOX =====
+    function toggleBtn() {
+      const checked = document.getElementById('terms-check').checked;
+      const btn = document.getElementById('enter-btn');
+      const err = document.getElementById('terms-error');
+      btn.classList.toggle('ready', checked);
+      if (checked) err.classList.remove('show');
+    }
+
+    // ===== ENTER MARKET =====
+    function enterMarket() {
+      if (!document.getElementById('terms-check').checked) {
+        document.getElementById('terms-error').classList.add('show');
+        return;
+      }
+      window.location.href = 'homepage.html';
+    }
